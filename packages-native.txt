@@ -5,6 +5,7 @@ alsa-firmware
 alsa-plugins
 alsa-utils
 amd-ucode
+antigravity-cli
 ark
 awesome-terminal-fonts
 base
@@ -20,6 +21,7 @@ bluez-utils
 btop
 btrfs-assistant
 btrfs-progs
+cachy-update
 cachyos-fish-config
 cachyos-hello
 cachyos-hooks
@@ -80,9 +82,9 @@ glances
 gnome-keyring
 gst-libav
 gst-plugin-pipewire
+gst-plugin-va
 gst-plugins-bad
 gst-plugins-ugly
-gst-plugin-va
 hdparm
 hwdetect
 hwinfo
@@ -146,6 +148,8 @@ nss-mdns
 nvidia-prime
 nvidia-settings
 nvidia-utils
+obsidian
+openai-codex
 opencl-nvidia
 openssh
 os-prober
@@ -177,10 +181,10 @@ rebuild-detector
 reflector
 ripgrep
 rsync
+s-nail
 sg3_utils
 shelly
 smartmontools
-s-nail
 snapper
 sof-firmware
 starship

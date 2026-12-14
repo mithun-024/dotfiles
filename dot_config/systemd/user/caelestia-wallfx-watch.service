@@ -1,0 +1,12 @@
+[Unit]
+Description=Caelestia Wallfx wallpaper change watcher
+After=graphical-session.target wallfx-shell.service
+Wants=wallfx-shell.service
+
+[Service]
+ExecStart=%h/.local/bin/caelestia-wallfx-watch
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

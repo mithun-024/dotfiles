@@ -1,0 +1,11 @@
+[Unit]
+Description=Wallfx Quickshell wallpaper and transition overlay
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/qs -c wallfx -n
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

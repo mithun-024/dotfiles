@@ -1,0 +1,13 @@
+{
+  "appearance": {
+    "transparency": {
+      "enabled": true
+    }
+  },
+  "background": {
+    "wallpaperEnabled": false
+  },
+  "services": {
+    "dataUnits": "Decimal"
+  }
+}

@@ -48,3 +48,5 @@ hl.bind("SUPER + SHIFT + W", hl.dsp.global("caelestia:wallpaper"))
 
 
 
+
+hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")

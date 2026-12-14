@@ -1,10 +1,9 @@
 function fish_greeting
-    echo -ne '\x1b[38;5;16m'  # Set colour to primary
-    echo '     ______           __          __  _       '
-    echo '    / ____/___ ____  / /__  _____/ /_(_)___ _ '
-    echo '   / /   / __ `/ _ \/ / _ \/ ___/ __/ / __ `/ '
-    echo '  / /___/ /_/ /  __/ /  __(__  ) /_/ / /_/ /  '
-    echo '  \____/\__,_/\___/_/\___/____/\__/_/\__,_/   '
-    set_color normal
-    command -v fastfetch &> /dev/null && fastfetch --key-padding-left 5
+    if command -q pokemon-colorscripts; and command -q fastfetch
+        pokemon-colorscripts -r --no-title | fastfetch --file-raw - --logo-padding-left 2 --logo-padding-right 3
+    else if command -q pokemon-colorscripts
+        pokemon-colorscripts -r --no-title
+    else if command -q fastfetch
+        fastfetch --key-padding-left 5
+    end
 end

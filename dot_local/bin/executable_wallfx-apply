@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+export PATH="$HOME/.local/bin:$PATH"
+XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export XDG_RUNTIME_DIR
+
+resolve_session_env() {
+    if [ -z "${WAYLAND_DISPLAY:-}" ] || [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+        while IFS='=' read -r k v; do
+            case "$k" in
+                WAYLAND_DISPLAY) [ -z "${WAYLAND_DISPLAY:-}" ] && export WAYLAND_DISPLAY="$v" ;;
+                HYPRLAND_INSTANCE_SIGNATURE) [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && export HYPRLAND_INSTANCE_SIGNATURE="$v" ;;
+            esac
+        done < <(systemctl --user show-environment 2>/dev/null || true)
+    fi
+    if [ -z "${WAYLAND_DISPLAY:-}" ]; then
+        local sock
+        sock="$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'wayland-*' ! -name '*.lock' 2>/dev/null | head -n1)"
+        [ -n "$sock" ] && export WAYLAND_DISPLAY="$(basename "$sock")"
+    fi
+    if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -d "$XDG_RUNTIME_DIR/hypr" ]; then
+        local sig
+        sig="$(ls -1t "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | head -n1)"
+        [ -n "$sig" ] && export HYPRLAND_INSTANCE_SIGNATURE="$sig"
+    fi
+}
+
+resolve_session_env
+
+# Keep Caelestia's built-in wallpaper transparent so it doesn't cover wallfx
+SHELL_JSON="$HOME/.config/caelestia/shell.json"
+if [ -f "$SHELL_JSON" ] && [ "$(jq -r '.background.wallpaperEnabled // true' "$SHELL_JSON" 2>/dev/null)" != "false" ]; then
+    if tmp_sj="$(mktemp)" && jq '.background.wallpaperEnabled = false' "$SHELL_JSON" > "$tmp_sj" 2>/dev/null && [ -s "$tmp_sj" ]; then
+        mv -f "$tmp_sj" "$SHELL_JSON"
+    else
+        rm -f "${tmp_sj:-}" 2>/dev/null || true
+    fi
+fi
+
+IMG="${1:-}"
+[ -n "$IMG" ] || { echo "usage: wallfx-apply <image>" >&2; exit 1; }
+[ -f "$IMG" ] || { echo "missing image: $IMG" >&2; exit 1; }
+IMG="$(realpath -- "$IMG")" || exit 1
+
+CACHE_DIR="$HOME/.cache/wallfx"
+LAST_FILE="$CACHE_DIR/last_wallpaper"
+mkdir -p "$CACHE_DIR"
+
+if exec 9>"${XDG_RUNTIME_DIR}/wallfx-apply.lock" 2>/dev/null; then
+    flock 9
+fi
+
+OLD_IMG=""
+if [ -f "$LAST_FILE" ]; then
+    OLD_IMG="$(cat "$LAST_FILE" 2>/dev/null || true)"
+fi
+if [ -z "$OLD_IMG" ] || [ ! -f "$OLD_IMG" ]; then
+    OLD_IMG="/etc/xdg/quickshell/caelestia/assets/wallpaper.webp"
+fi
+
+if [ "$OLD_IMG" = "$IMG" ]; then
+    exit 0
+fi
+
+# Capture cursor position normalized (0..1) on the focused monitor
+read -r CX CY < <(
+    python3 - <<'PY' 2>/dev/null || echo "0.5 0.5"
+import json, subprocess
+
+try:
+    pos_out = subprocess.check_output(["hyprctl", "cursorpos"], text=True).strip()
+    px, py = [float(v.strip()) for v in pos_out.split(",")]
+    mons = json.loads(subprocess.check_output(["hyprctl", "monitors", "-j"], text=True))
+    m = next((x for x in mons if x.get("focused")), mons[0] if mons else None)
+    if m:
+        scale = float(m.get("scale", 1.0)) or 1.0
+        mx, my = float(m.get("x", 0.0)), float(m.get("y", 0.0))
+        mw, mh = float(m.get("width", 1.0)) / scale, float(m.get("height", 1.0)) / scale
+        cx = min(max((px - mx) / max(mw, 1.0), 0.0), 1.0)
+        cy = min(max((py - my) / max(mh, 1.0), 0.0), 1.0)
+        print(f"{cx:.4f} {cy:.4f}")
+    else:
+        print("0.5 0.5")
+except Exception:
+    print("0.5 0.5")
+PY
+)
+
+# Ensure wallfx quickshell overlay is running and IPC-ready
+if ! qs ipc -c wallfx call wallfx state >/dev/null 2>&1; then
+    systemctl --user start wallfx-shell.service >/dev/null 2>&1 || nohup qs -c wallfx -n -d >/dev/null 2>&1 9>&- &
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        qs ipc -c wallfx call wallfx state >/dev/null 2>&1 && break
+        sleep 0.2
+    done
+fi
+
+eleccion=""
+if [ -x "$HOME/.local/bin/wallfx" ]; then
+    eleccion="$("$HOME/.local/bin/wallfx" elige "$IMG" 2>/dev/null 9>&- || true)"
+fi
+
+applied=""
+if [ -n "$eleccion" ]; then
+    read -r wfx_kind wfx_map wfx_line <<<"$eleccion"
+    if [ "$(qs ipc -c wallfx call wallfx play "$OLD_IMG" "$IMG" "$wfx_kind" "$wfx_map" "${wfx_line:-$wfx_map}" "$CX" "$CY" 2>/dev/null)" = "ok" ]; then
+        applied=1
+    fi
+fi
+
+if [ -z "$applied" ]; then
+    if [ "$(qs ipc -c wallfx call wallfx setDirect "$IMG" 2>/dev/null)" = "ok" ]; then
+        applied=1
+    fi
+fi
+
+if [ -n "$applied" ]; then
+    printf '%s' "$IMG" > "$LAST_FILE"
+else
+    echo "wallfx-apply: failed to notify quickshell (WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-unset})" >&2
+    exit 1
+fi

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+export PATH="$HOME/.local/bin:$PATH"
+XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export XDG_RUNTIME_DIR
+
+WALLPAPER_DIR="$HOME/.local/state/caelestia/wallpaper"
+WALLPAPER_STATE="$WALLPAPER_DIR/path.txt"
+CACHE_DIR="$HOME/.cache/wallfx"
+LAST_FILE="$CACHE_DIR/last_wallpaper"
+mkdir -p "$CACHE_DIR" "$WALLPAPER_DIR"
+
+refresh_env() {
+    while IFS='=' read -r k v; do
+        case "$k" in
+            WAYLAND_DISPLAY) export WAYLAND_DISPLAY="$v" ;;
+            HYPRLAND_INSTANCE_SIGNATURE) export HYPRLAND_INSTANCE_SIGNATURE="$v" ;;
+        esac
+    done < <(systemctl --user show-environment 2>/dev/null || true)
+}
+
+# Wait until Wayland session is available so we don't miss boot-time events
+for _ in $(seq 1 60); do
+    refresh_env
+    [ -n "${WAYLAND_DISPLAY:-}" ] && break
+    sleep 0.5
+done
+
+# Seed last_wallpaper on startup if missing
+if [ -f "$WALLPAPER_STATE" ] && [ ! -f "$LAST_FILE" ]; then
+    cur="$(tr -d '\n\r' < "$WALLPAPER_STATE" 2>/dev/null || true)"
+    [ -n "$cur" ] && printf '%s' "$cur" > "$LAST_FILE"
+fi
+
+# Ensure Caelestia's built-in wallpaper stays disabled on startup
+SHELL_JSON="$HOME/.config/caelestia/shell.json"
+if [ -f "$SHELL_JSON" ] && [ "$(jq -r '.background.wallpaperEnabled // true' "$SHELL_JSON" 2>/dev/null)" != "false" ]; then
+    if tmp_sj="$(mktemp)" && jq '.background.wallpaperEnabled = false' "$SHELL_JSON" > "$tmp_sj" 2>/dev/null && [ -s "$tmp_sj" ]; then
+        mv -f "$tmp_sj" "$SHELL_JSON"
+    else
+        rm -f "${tmp_sj:-}" 2>/dev/null || true
+    fi
+fi
+
+# Watch parent directory so atomic mv/rename replacements of path.txt are never missed
+while IFS= read -r fname; do
+    [ "$fname" = "path.txt" ] || continue
+    refresh_env
+    new_wall="$(tr -d '\n\r' < "$WALLPAPER_STATE" 2>/dev/null || true)"
+    [ -n "$new_wall" ] && [ -f "$new_wall" ] && "$HOME/.local/bin/wallfx-apply" "$new_wall" || true
+done < <(inotifywait -m -q -e close_write,moved_to,create --format '%f' "$WALLPAPER_DIR")

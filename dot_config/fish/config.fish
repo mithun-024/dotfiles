@@ -1,3 +1,5 @@
+fish_add_path ~/.local/bin
+
 if status is-interactive
     # Starship custom prompt
     command -v starship &> /dev/null && starship init fish | source
