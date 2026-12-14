@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Switch Wallpaper Engine
+Comment=Toggle between wallfx and skwd-wall wallpaper engines
+Exec=/home/mithun/.local/bin/wallpaper-engine toggle
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Categories=Utility;Settings;
+Keywords=wallpaper;wallfx;skwd;toggle;switch;
