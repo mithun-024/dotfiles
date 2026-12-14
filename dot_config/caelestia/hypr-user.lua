@@ -20,7 +20,7 @@ hl.monitor({
     scale = 1,
 })
 
-hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("/home/mithun/.local/bin/wallpaper-engine picker"))
+hl.bind("SUPER + SHIFT + W", hl.dsp.global("caelestia:wallpaper"))
 
 
 
@@ -50,4 +50,3 @@ hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("/home/mithun/.local/bin/wallpaper-
 
 
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
-hl.bind("SUPER + ALT + W", hl.dsp.exec_cmd("/home/mithun/.local/bin/wallpaper-engine toggle"))
